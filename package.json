@@ -1,0 +1,56 @@
+{
+  "name": "ganeshspace-musics",
+  "version": "1.0.0",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "twa:setup": "node android-twa/setup-twa.mjs",
+    "admin:grant": "node scripts/grant-admin.mjs",
+    "electron:dev": "electron .",
+    "pack": "next build && electron-builder --dir",
+    "dist": "next build && electron-builder"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/splash-screen": "^7.0.5",
+    "firebase": "^10.8.0",
+    "lucide-react": "^0.344.0",
+    "next": "^14.1.0",
+    "nodemailer": "^10.6.5",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
+    "autoprefixer": "^10.4.18",
+    "cross-env": "^10.1.0",
+    "electron": "^42.3.3",
+    "electron-builder": "^26.8.1",
+    "get-port": "^7.2.0",
+    "postcss": "^8.4.35",
+    "tailwindcss": "^3.4.1",
+    "wait-on": "^9.0.10"
+  },
+  "build": {
+    "appId": "com.ganeshspace.musics",
+    "productName": "GaneshSpace Musics",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      ".next/standalone/**/*",
+      ".next/static/**/*",
+      "public/**/*"
+    ],
+    "win": {
+      "target": "nsis"
+    }
+  }
+}

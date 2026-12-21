@@ -1,0 +1,37 @@
+{
+  "appId": "com.ganeshspace.musics",
+  "appName": "GaneshSpace Music",
+  "webDir": "out",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost",
+    "allowNavigation": [
+      "localhost",
+      "ganeshspacemusics.vercel.app",
+      "*.firebaseapp.com",
+      "accounts.google.com",
+      "*.googleapis.com",
+      "*.gstatic.com"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#121212",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": true
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 600,
+      "launchAutoHide": true,
+      "backgroundColor": "#121212",
+      "showSpinner": false,
+      "androidSplashResourceName": "splash",
+      "androidScaleType": "CENTER_CROP"
+    },
+    "CapacitorHttp": {
+      "enabled": false
+    }
+  }
+}

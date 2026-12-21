@@ -1,0 +1,186 @@
+{
+  "id": "/?source=pwa",
+  "name": "GaneshSpace Music",
+  "short_name": "GS Music",
+  "description": "Music player with trending charts, synced lyrics, playlists, and persistent playback.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#121212",
+  "theme_color": "#121212",
+  "prefer_related_applications": false,
+  "related_applications": [
+    {
+      "platform": "play",
+      "id": "com.ganeshspace.musics"
+    }
+  ],
+  "lang": "en",
+  "dir": "ltr",
+  "screenshots": [
+    {
+      "src": "/screenshots/mobile-1.png",
+      "sizes": "810x1441",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "GaneshSpace Music Home & Personalized Mixes on Mobile"
+    },
+    {
+      "src": "/screenshots/mobile-2.png",
+      "sizes": "810x1441",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Mood Discovery, Playlists & Artist Feeds"
+    },
+    {
+      "src": "/screenshots/mobile-3.png",
+      "sizes": "810x1441",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Full-Screen Player & Synced Lyrics"
+    },
+    {
+      "src": "/screenshots/mobile-4.png",
+      "sizes": "810x1441",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Search, Library & Profile Controls"
+    },
+    {
+      "src": "/screenshots/widescreen-1.png",
+      "sizes": "1920x1080",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "GaneshSpace Music Desktop Home Experience"
+    },
+    {
+      "src": "/screenshots/widescreen-2.png",
+      "sizes": "1920x1080",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Trending Charts & Curated Discovery on Desktop"
+    },
+    {
+      "src": "/screenshots/widescreen-3.png",
+      "sizes": "1920x1080",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Playlist Details & Tracklist View"
+    },
+    {
+      "src": "/screenshots/widescreen-4.png",
+      "sizes": "1920x1080",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Explore & Search Catalog on Desktop"
+    }
+  ],
+  "categories": [
+    "music",
+    "entertainment",
+    "multimedia"
+  ],
+  "icons": [
+    {
+      "src": "/icons/icon-72x72.png",
+      "sizes": "72x72",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-96x96.png",
+      "sizes": "96x96",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-128x128.png",
+      "sizes": "128x128",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-144x144.png",
+      "sizes": "144x144",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-152x152.png",
+      "sizes": "152x152",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-384x384.png",
+      "sizes": "384x384",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Music Home",
+      "short_name": "Home",
+      "description": "Browse trending music and charts",
+      "url": "/musics",
+      "icons": [
+        {
+          "src": "/icons/icon-96x96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Explore Music",
+      "short_name": "Explore",
+      "description": "Search songs, albums, artists, and moods",
+      "url": "/musics/search",
+      "icons": [
+        {
+          "src": "/icons/icon-96x96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Music Library",
+      "short_name": "Library",
+      "description": "View your favorites, playlists, and recently played tracks",
+      "url": "/musics/library",
+      "icons": [
+        {
+          "src": "/icons/icon-96x96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

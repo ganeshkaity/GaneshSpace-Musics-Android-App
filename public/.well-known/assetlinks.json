@@ -1,0 +1,15 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.ganeshspace.musics",
+      "sha256_cert_fingerprints": [
+        "F4:5D:1D:C7:23:8A:32:83:A5:0F:97:E6:30:DE:BC:A8:A1:BB:6B:B9:97:CD:2E:A8:0B:9E:A5:B8:EE:78:BA:5F"
+      ]
+    }
+  }
+]

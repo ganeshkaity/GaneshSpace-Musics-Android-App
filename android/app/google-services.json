@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "620153617060",
+    "project_id": "starkbankingsolution",
+    "storage_bucket": "starkbankingsolution.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:620153617060:android:1169d7b3d9f2e51ccd8431",
+        "android_client_info": {
+          "package_name": "com.ganeshspace.musics"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "620153617060-2h8cl1m2jfujd71rg6ra4chbvoo0pb5q.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ganeshspace.musics",
+            "certificate_hash": "290ed57e62dbc9f1b2b47198d76511972843fe4f"
+          }
+        },
+        {
+          "client_id": "620153617060-o02ba7s4ka53bp0ik57vclo25b09bmo5.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCUU4yHWCs8Ctulf7fVn-WNZx_LAleJCVc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "620153617060-o02ba7s4ka53bp0ik57vclo25b09bmo5.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

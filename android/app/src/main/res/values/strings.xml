@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">GaneshSpace Music</string>
+    <string name="title_activity_main">GaneshSpace Music</string>
+    <string name="package_name">com.ganeshspace.musics</string>
+    <string name="custom_url_scheme">com.ganeshspace.musics</string>
+</resources>

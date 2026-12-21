@@ -1,0 +1,84 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.js
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# local env files
+.env
+.env*.local
+
+# Firebase Service Account keys
+firebase-service-account.json
+*adminsdk*.json
+.env.development.local
+.env.test.local
+.env.production.local
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# IDE / Editor
+.idea
+.vscode
+*.swp
+*.swo
+
+# PWA auto-generated files (public/sw.js is now a committed source file)
+# public/sw.js
+public/workbox-*.js
+public/swe-worker-*.js
+public/fallback-*.js
+
+
+
+#Other files
+/test_images
+/scratch
+#videos
+*.mp4
+*.mkv
+*.mov
+*.avi
+
+# Android TWA generated artifacts & private keystores
+/android-twa/android.keystore
+/android-twa/*.keystore
+/android-twa/*.jks
+/android-twa/*.apk
+/android-twa/*.aab
+/android-twa/twa-manifest.json
+/android-twa/.gradle
+/android-twa/build
+/android-twa/app/
+/android-twa/gradle/
+/android-twa/gradlew*
+/android-twa/build.gradle
+/android-twa/settings.gradle
+/android-twa/gradle.properties
+/android-twa/local.properties
