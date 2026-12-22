@@ -70,7 +70,7 @@ function MoodDiscoveryContent() {
         background: `linear-gradient(180deg, ${topTint} 0%, #121212 360px, #121212 100%), #121212`,
       }}
     >
-      <MusicNavbar />
+      <MusicNavbar transparent />
       {loading ? (
         <MusicDetailSkeleton />
       ) : (

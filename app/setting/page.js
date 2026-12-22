@@ -424,29 +424,6 @@ export default function AccountSettingsPage() {
     setPushNotice({ type: '', text: '' });
     setBusyKey('push-enable');
     try {
-      if (isCapacitorAndroid()) {
-        const res = await NativeMusicPlayer.requestNotificationPermission();
-        const status = res?.status === 'granted' ? 'granted' : 'denied';
-        setBrowserPermission(status);
-        setPushConsentState(status === 'granted' ? 'granted' : 'declined');
-        setPushConsentStatus(status === 'granted' ? 'granted' : 'declined');
-        if (status === 'granted') {
-          try {
-            const reg = await registerDeviceForPush({ uid: currentUser?.uid || '' });
-            setCurrentDeviceId(reg.deviceId);
-            setCurrentFcmToken(reg.token);
-            await loadNotificationDevices();
-          } catch {}
-          const okMsg = 'Notifications enabled on this Android device.';
-          setPushNotice({ type: 'success', text: okMsg });
-          showSuccess(okMsg);
-        } else {
-          const denyMsg = 'Notification permission was denied. You can enable it anytime in Android App Settings.';
-          setPushNotice({ type: 'error', text: denyMsg });
-          showError(denyMsg);
-        }
-        return;
-      }
       const reg = await registerDeviceForPush({ uid: currentUser?.uid || '' });
       setBrowserPermission('granted');
       setPushConsentStatus('granted');
@@ -457,9 +434,15 @@ export default function AccountSettingsPage() {
       setPushNotice({ type: 'success', text: okMsg });
       showSuccess(okMsg);
     } catch (err) {
-      if (typeof window !== 'undefined' && 'Notification' in window) {
+      if (isCapacitorAndroid()) {
+        NativeMusicPlayer.getNotificationPermissionStatus()
+          .then((res) => setBrowserPermission(res?.status || 'prompt'))
+          .catch(() => {});
+      } else if (typeof window !== 'undefined' && 'Notification' in window) {
         setBrowserPermission(Notification.permission);
       }
+      const consent = getPushConsentState();
+      if (consent?.status) setPushConsentStatus(consent.status);
       const errMsg = err?.message || 'Could not enable push notifications.';
       setPushNotice({ type: 'error', text: errMsg });
       showError(errMsg);
@@ -559,7 +542,7 @@ export default function AccountSettingsPage() {
         setPushNotice({ type: 'error', text: msg });
         showError(msg);
       } else {
-        if (typeof window !== 'undefined' && data.title) {
+        if (!isCapacitorAndroid() && typeof window !== 'undefined' && data.title) {
           window.dispatchEvent(
             new CustomEvent('gs_show_push_preview', {
               detail: {
@@ -592,13 +575,6 @@ export default function AccountSettingsPage() {
 
         <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
           <div className="mb-6">
-            <Link
-              href="/profile"
-              className="inline-flex items-center gap-2 text-xs font-bold text-neutral-400 hover:text-white transition"
-            >
-              <ArrowLeft size={15} />
-              <span>Back to Profile</span>
-            </Link>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white mt-3">
               Account Settings
             </h1>
@@ -1025,7 +1001,7 @@ export default function AccountSettingsPage() {
                     <span>Push Notifications &amp; Devices</span>
                   </h2>
                   <p className="text-xs text-neutral-400 mt-1">
-                    Browser Permission:{' '}
+                    {isCapacitorAndroid() ? 'Notification Permission:' : 'Browser Permission:'}{' '}
                     <span
                       className={
                         browserPermission === 'granted'
@@ -1066,7 +1042,7 @@ export default function AccountSettingsPage() {
                     ) : (
                       <Send size={13} />
                     )}
-                    <span>Send Test AI Banner Push</span>
+                    <span>Send Notification</span>
                   </button>
                 </div>
               </div>

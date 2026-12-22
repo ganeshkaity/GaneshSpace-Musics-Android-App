@@ -82,3 +82,22 @@ public/fallback-*.js
 /android-twa/settings.gradle
 /android-twa/gradle.properties
 /android-twa/local.properties
+
+# Capacitor Android build artifacts, APKs & private keystores
+*.apk
+*.aab
+*.keystore
+*.jks
+/signing/
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+/android/capacitor-cordova-android-plugins/build/
+/android/app/src/main/assets/public/
+/android/app/src/main/assets/capacitor.config.json
+/android/app/src/main/assets/capacitor.plugins.json
+
+# Electron build output & logs
+/dist/
+*.log

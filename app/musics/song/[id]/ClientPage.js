@@ -311,38 +311,27 @@ function SongDetailsContent() {
         </div>
       ) : (
         <main className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 md:pt-6 flex flex-col gap-8">
-          {/* Top Navigation Bar (Back + Home + 3-Dot Options) */}
+          {/* Top Navigation Bar (Simple Icon Back + Brand Name + Simple Icon Options) */}
           <div className="flex items-center justify-between gap-3 shrink-0">
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => (window.history.length > 1 ? router.back() : router.push('/musics'))}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/35 hover:bg-black/55 backdrop-blur-md border border-white/10 text-xs font-bold text-white transition cursor-pointer shrink-0"
-                title="Back"
-              >
-                <ArrowLeft size={15} />
-                <span>Back</span>
-              </button>
-
-              <Link
-                href="/musics"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/35 hover:bg-black/55 backdrop-blur-md border border-white/10 text-xs font-bold text-white hover:text-[#1ed760] transition cursor-pointer shrink-0"
-                title="Go to Home"
-                aria-label="Go to Home"
-              >
-                <Home size={15} />
-                <span>Home</span>
-              </Link>
-            </div>
+            <button
+              type="button"
+              onClick={() => (window.history.length > 1 ? router.back() : router.push('/musics'))}
+              className="w-9 h-9 -ml-1.5 flex items-center justify-center text-white/90 hover:text-white transition cursor-pointer shrink-0 active:scale-95"
+              title="Go Back"
+              aria-label="Go Back"
+            >
+              <ArrowLeft size={21} />
+            </button>
 
             <div className="relative z-20">
               <button
                 type="button"
                 onClick={() => setHeaderMenuOpen((o) => !o)}
-                className="w-9 h-9 rounded-lg bg-black/35 hover:bg-black/55 backdrop-blur-md border border-white/10 flex items-center justify-center text-white transition cursor-pointer"
+                className="w-9 h-9 flex items-center justify-center text-white/90 hover:text-white transition cursor-pointer"
                 title="Song Options"
+                aria-label="Song Options"
               >
-                <MoreVertical size={18} />
+                <MoreVertical size={20} />
               </button>
 
               {headerMenuOpen && (
@@ -440,12 +429,12 @@ function SongDetailsContent() {
             {/* LEFT COLUMN */}
             <div className="md:col-span-5 flex flex-col justify-start space-y-5 shrink-0">
               <div className="flex justify-center md:justify-start">
-                <div className="relative w-56 h-56 sm:w-64 sm:h-64 md:w-full md:max-w-[330px] aspect-square rounded-xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.7)] bg-black/40 border border-white/10">
+                <div className="relative w-72 h-72 sm:w-80 sm:h-80 md:w-full md:max-w-[380px] aspect-square rounded-xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.7)] bg-black/40 border border-white/10">
                   {song.image ? (
                     <img src={song.image} alt={song.title} className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">
-                      <Disc3 size={60} className="text-white/40" />
+                      <Disc3 size={64} className="text-white/40" />
                     </div>
                   )}
                   {song.isPreviewOnly && (
@@ -453,23 +442,6 @@ function SongDetailsContent() {
                       Preview
                     </span>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playSongNext(song);
-                      setQueuedNext(true);
-                      setTimeout(() => setQueuedNext(false), 1600);
-                    }}
-                    className={`absolute bottom-2.5 right-2.5 px-2.5 py-1.5 rounded-lg backdrop-blur-md border text-[11px] font-bold inline-flex items-center gap-1.5 transition cursor-pointer shadow-lg ${
-                      queuedNext
-                        ? 'bg-[#1ed760] text-black border-[#1ed760]'
-                        : 'bg-black/65 hover:bg-black/85 text-white border-white/20 hover:border-[#1ed760]/60 hover:text-[#1ed760]'
-                    }`}
-                    title="Play Next in Queue"
-                  >
-                    {queuedNext ? <Check size={13} /> : <ListStart size={13} />}
-                    <span>{queuedNext ? 'Playing Next' : 'Play Next'}</span>
-                  </button>
                 </div>
               </div>
 
@@ -582,16 +554,25 @@ function SongDetailsContent() {
                     )}
                   </button>
 
-                  {song.albumId && (
-                    <Link
-                      href={`/musics/album/${encodeURIComponent(song.albumId)}`}
-                      className="text-white/80 hover:text-[#1ed760] transition"
-                      title={`Album: ${song.albumName || 'View Album'}`}
-                      aria-label="View Album"
-                    >
-                      <Disc3 size={22} strokeWidth={1.9} />
-                    </Link>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSongNext(song);
+                      setQueuedNext(true);
+                      setTimeout(() => setQueuedNext(false), 1600);
+                    }}
+                    className={`transition cursor-pointer ${
+                      queuedNext ? 'text-[#1ed760]' : 'text-white/80 hover:text-[#1ed760]'
+                    }`}
+                    title={queuedNext ? 'Added to Play Next' : 'Play Next'}
+                    aria-label="Play Next"
+                  >
+                    {queuedNext ? (
+                      <Check size={22} strokeWidth={2.2} />
+                    ) : (
+                      <ListStart size={22} strokeWidth={1.9} />
+                    )}
+                  </button>
                 </div>
 
                 <div className="flex items-center gap-3">
@@ -663,81 +644,74 @@ function SongDetailsContent() {
               )}
             </div>
 
-            {/* RIGHT COLUMN: Synchronized Lyrics */}
-            <div className="md:col-span-7">
+            {/* RIGHT COLUMN: Flat Track Credits & Info FIRST, then Lyrics */}
+            <div className="md:col-span-7 space-y-8">
+              <section className="space-y-3 pt-1">
+                <h3 className="text-base font-black text-white">Track Credits &amp; Info</h3>
+                <dl className="divide-y divide-white/[0.08] text-xs sm:text-sm border-t border-white/[0.08]">
+                  <div className="py-2.5 flex items-center justify-between gap-4">
+                    <dt className="text-neutral-400 shrink-0">Title</dt>
+                    <dd className="text-white font-semibold truncate text-right">{song.title}</dd>
+                  </div>
+
+                  <div className="py-2.5 flex items-center justify-between gap-4">
+                    <dt className="text-neutral-400 shrink-0">Album</dt>
+                    <dd className="text-white font-semibold truncate text-right">{song.albumName || 'Single'}</dd>
+                  </div>
+
+                  <div className="py-2.5 flex items-center justify-between gap-4">
+                    <dt className="text-neutral-400 shrink-0">Language</dt>
+                    <dd className="text-white font-semibold capitalize text-right">{song.language || 'Unknown'}</dd>
+                  </div>
+
+                  <div className="py-2.5 flex items-center justify-between gap-4">
+                    <dt className="text-neutral-400 shrink-0">Duration</dt>
+                    <dd className="text-white font-semibold text-right">{formatDurationCompact(song.durationSec)}</dd>
+                  </div>
+
+                  {song.releaseDate && (
+                    <div className="py-2.5 flex items-center justify-between gap-4">
+                      <dt className="text-neutral-400 shrink-0">Release Date</dt>
+                      <dd className="text-white font-semibold text-right">{song.releaseDate}</dd>
+                    </div>
+                  )}
+
+                  {song.label && (
+                    <div className="py-2.5 flex items-center justify-between gap-4">
+                      <dt className="text-neutral-400 shrink-0">Record Label</dt>
+                      <dd className="text-white font-semibold truncate text-right">{song.label}</dd>
+                    </div>
+                  )}
+
+                  {song.genre && (
+                    <div className="py-2.5 flex items-center justify-between gap-4">
+                      <dt className="text-neutral-400 shrink-0">Genre / Tag</dt>
+                      <dd className="text-white font-semibold truncate text-right">{song.genre}</dd>
+                    </div>
+                  )}
+
+                  <div className="py-2.5 flex items-center justify-between gap-4">
+                    <dt className="text-neutral-400 shrink-0">Source</dt>
+                    <dd className="text-[#1ed760] font-semibold capitalize text-right">{song.provider}</dd>
+                  </div>
+                </dl>
+              </section>
+
               <LyricsPanel song={song} />
             </div>
           </div>
 
-          {/* Track Credits & Info + Official YouTube Video */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-6 rounded-xl bg-black/25 backdrop-blur-md border border-white/10 p-5 space-y-3">
-              <h3 className="text-sm font-black text-white flex items-center gap-2">
-                <Music2 size={15} className="text-[#1ed760]" />
-                Track Credits &amp; Info
-              </h3>
-              <dl className="divide-y divide-white/[0.06] text-xs">
-                <div className="py-2 flex items-center justify-between gap-4">
-                  <dt className="text-neutral-400 shrink-0">Title</dt>
-                  <dd className="text-white font-semibold truncate text-right">{song.title}</dd>
-                </div>
-
-                <div className="py-2 flex items-center justify-between gap-4">
-                  <dt className="text-neutral-400 shrink-0">Album</dt>
-                  <dd className="text-white font-semibold truncate text-right">{song.albumName || 'Single'}</dd>
-                </div>
-
-                <div className="py-2 flex items-center justify-between gap-4">
-                  <dt className="text-neutral-400 shrink-0">Language</dt>
-                  <dd className="text-white font-semibold capitalize text-right">{song.language || 'Unknown'}</dd>
-                </div>
-
-                <div className="py-2 flex items-center justify-between gap-4">
-                  <dt className="text-neutral-400 shrink-0">Duration</dt>
-                  <dd className="text-white font-semibold text-right">{formatDurationCompact(song.durationSec)}</dd>
-                </div>
-
-                {song.releaseDate && (
-                  <div className="py-2 flex items-center justify-between gap-4">
-                    <dt className="text-neutral-400 shrink-0">Release Date</dt>
-                    <dd className="text-white font-semibold text-right">{song.releaseDate}</dd>
-                  </div>
-                )}
-
-                {song.label && (
-                  <div className="py-2 flex items-center justify-between gap-4">
-                    <dt className="text-neutral-400 shrink-0">Record Label</dt>
-                    <dd className="text-white font-semibold truncate text-right">{song.label}</dd>
-                  </div>
-                )}
-
-                {song.genre && (
-                  <div className="py-2 flex items-center justify-between gap-4">
-                    <dt className="text-neutral-400 shrink-0">Genre / Tag</dt>
-                    <dd className="text-white font-semibold truncate text-right">{song.genre}</dd>
-                  </div>
-                )}
-
-                <div className="py-2 flex items-center justify-between gap-4">
-                  <dt className="text-neutral-400 shrink-0">Source</dt>
-                  <dd className="text-[#1ed760] font-semibold capitalize text-right">{song.provider}</dd>
-                </div>
-              </dl>
-            </div>
-
-            <div className="lg:col-span-6 rounded-xl bg-black/25 backdrop-blur-md border border-white/10 p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <h4 className="text-xs font-black uppercase tracking-wider text-neutral-300 flex items-center gap-2">
-                  <Youtube size={15} className="text-rose-500" />
-                  Music Video (YouTube)
-                </h4>
-              </div>
-              <YouTubeOfficialEmbed
-                title={song.title}
-                artist={song.primaryArtistsText}
-                autoLoad={false}
-              />
-            </div>
+          {/* Official YouTube Video */}
+          <div className="space-y-3 pt-2 border-t border-white/10">
+            <h4 className="text-xs font-black uppercase tracking-wider text-neutral-300 flex items-center gap-2">
+              <Youtube size={15} className="text-rose-500" />
+              Music Video (YouTube)
+            </h4>
+            <YouTubeOfficialEmbed
+              title={song.title}
+              artist={song.primaryArtistsText}
+              autoLoad={false}
+            />
           </div>
 
           {/* More Like This (More Songs & Playlists) */}

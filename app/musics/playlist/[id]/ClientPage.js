@@ -366,54 +366,45 @@ function ProviderPlaylistContent() {
         </div>
       ) : (
         <main className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 md:pt-6 flex flex-col gap-8">
-          {/* Top Navigation Bar (Back + Home Icon + Search + 3-Dot Options) */}
+          {/* Top Navigation Bar (Simple Icon Back + Brand Name + Simple Icons) */}
           <div className="flex items-center justify-between gap-3 shrink-0">
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => (window.history.length > 1 ? router.back() : router.push('/musics'))}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/35 hover:bg-black/55 backdrop-blur-md border border-white/10 text-xs font-bold text-white transition cursor-pointer shrink-0"
-                title="Back"
-              >
-                <ArrowLeft size={15} />
-                <span>Back</span>
-              </button>
+            <button
+              type="button"
+              onClick={() => (window.history.length > 1 ? router.back() : router.push('/musics'))}
+              className="w-9 h-9 -ml-1.5 flex items-center justify-center text-white/90 hover:text-white transition cursor-pointer shrink-0 active:scale-95"
+              title="Go Back"
+              aria-label="Go Back"
+            >
+              <ArrowLeft size={21} />
+            </button>
 
-              <Link
-                href="/musics"
-                className="w-8 h-8 rounded-lg bg-black/35 hover:bg-black/55 backdrop-blur-md border border-white/10 flex items-center justify-center text-white hover:text-[#1ed760] transition cursor-pointer shrink-0"
-                title="Home"
-                aria-label="Go to Home"
-              >
-                <Home size={16} />
-              </Link>
-            </div>
-
-            <div className="flex items-center gap-2 relative z-20">
+            <div className="flex items-center gap-1 relative z-20">
               <button
                 type="button"
                 onClick={() => {
                   setSearchOpen((s) => !s);
                   if (searchOpen) setPlaylistQuery('');
                 }}
-                className={`w-9 h-9 rounded-lg backdrop-blur-md border flex items-center justify-center transition cursor-pointer ${
+                className={`w-9 h-9 flex items-center justify-center transition cursor-pointer ${
                   searchOpen
-                    ? 'bg-[#1ed760] text-black border-[#1ed760]'
-                    : 'bg-black/35 hover:bg-black/55 border-white/10 text-white'
+                    ? 'text-[#1ed760]'
+                    : 'text-white/90 hover:text-white'
                 }`}
                 title="Search in playlist"
+                aria-label="Search in playlist"
               >
-                {searchOpen ? <X size={17} /> : <Search size={17} />}
+                {searchOpen ? <X size={19} /> : <Search size={19} />}
               </button>
 
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => setHeaderMenuOpen((o) => !o)}
-                  className="w-9 h-9 rounded-lg bg-black/35 hover:bg-black/55 backdrop-blur-md border border-white/10 flex items-center justify-center text-white transition cursor-pointer"
+                  className="w-9 h-9 flex items-center justify-center text-white/90 hover:text-white transition cursor-pointer"
                   title="Playlist Options"
+                  aria-label="Playlist Options"
                 >
-                  <MoreVertical size={18} />
+                  <MoreVertical size={20} />
                 </button>
 
               {headerMenuOpen && (

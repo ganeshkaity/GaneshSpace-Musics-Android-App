@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -34,6 +35,10 @@ import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -68,6 +73,7 @@ class MusicPlaybackService : MediaSessionService() {
         const val EVENT_QUEUE_CHANGED = "gs.music.EVENT_QUEUE_CHANGED"
         const val EVENT_QUEUE_NEEDS_MORE = "gs.music.EVENT_QUEUE_NEEDS_MORE"
         const val EVENT_PLAYBACK_ERROR = "gs.music.EVENT_PLAYBACK_ERROR"
+        const val EVENT_PLAYED_HISTORY_UPDATED = "gs.music.EVENT_PLAYED_HISTORY_UPDATED"
 
         fun buildMediaItem(track: JSONObject): MediaItem? {
             val id = track.optString("id").trim()
@@ -117,6 +123,22 @@ class MusicPlaybackService : MediaSessionService() {
     private var queueContextJson: JSONObject? = null
     private var lastNeedsMoreNotifiedAt = 0L
 
+    // Native screen-off-safe listening history tracking (immune to WebView suspension)
+    private var activeTrackId: String = ""
+    private var activeTrackAccumMs: Long = 0L
+    private var activeTrackPlayStartElapsedMs: Long = 0L
+    private var activeTrackLoggedId: String = ""
+
+    private val historyFlushRunnable = object : Runnable {
+        override fun run() {
+            if (!::player.isInitialized) return
+            flushActiveTrackListening(player.isPlaying)
+            if (player.isPlaying && activeTrackLoggedId != activeTrackId) {
+                mainHandler.postDelayed(this, 3_000L)
+            }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
@@ -125,7 +147,7 @@ class MusicPlaybackService : MediaSessionService() {
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(25_000)
-            .setUserAgent("GaneshSpaceMusic-Android/2.0 (Media3 ExoPlayer)")
+            .setUserAgent("GaneshSpaceMusic-Android/2.4 (Media3 ExoPlayer)")
 
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
@@ -218,16 +240,92 @@ class MusicPlaybackService : MediaSessionService() {
         }
     }
 
+    private fun isoNowUtc(): String {
+        val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+        fmt.timeZone = TimeZone.getTimeZone("UTC")
+        return fmt.format(Date())
+    }
+
+    private fun startHistoryTimer() {
+        mainHandler.removeCallbacks(historyFlushRunnable)
+        val mediaId = player.currentMediaItem?.mediaId?.trim().orEmpty()
+        if (mediaId.isEmpty()) return
+        if (activeTrackId != mediaId) {
+            activeTrackId = mediaId
+            activeTrackAccumMs = 0L
+            activeTrackLoggedId = ""
+        }
+        if (activeTrackPlayStartElapsedMs == 0L) {
+            activeTrackPlayStartElapsedMs = SystemClock.elapsedRealtime()
+        }
+        if (activeTrackLoggedId != mediaId) {
+            mainHandler.postDelayed(historyFlushRunnable, 3_000L)
+        }
+    }
+
+    private fun flushActiveTrackListening(stillPlaying: Boolean) {
+        val now = SystemClock.elapsedRealtime()
+        if (activeTrackPlayStartElapsedMs > 0L) {
+            val delta = (now - activeTrackPlayStartElapsedMs).coerceAtLeast(0L)
+            activeTrackAccumMs += delta
+            activeTrackPlayStartElapsedMs = if (stillPlaying) now else 0L
+        }
+        val tid = activeTrackId
+        if (tid.isEmpty() || activeTrackLoggedId == tid) return
+        val meta = trackMetaById[tid] ?: return
+        val isPreview = meta.optBoolean("isPreview", false)
+        val thresholdMs = if (isPreview) 8_000L else 12_000L
+        if (activeTrackAccumMs >= thresholdMs) {
+            activeTrackLoggedId = tid
+            val entry = JSONObject().apply {
+                put("id", tid)
+                put("title", meta.optString("title", "Unknown Track"))
+                put("artist", meta.optString("artist", "GaneshSpace Music"))
+                put("album", meta.optString("album", "GaneshSpace"))
+                put("artworkUrl", meta.optString("artworkUrl", ""))
+                put("streamUrl", meta.optString("streamUrl", ""))
+                put("durationSec", meta.optDouble("durationSec", 0.0))
+                put("isPreview", isPreview)
+                put("rawJson", meta.optString("rawJson", ""))
+                put("playedAt", isoNowUtc())
+                put("listenedSeconds", (activeTrackAccumMs / 1000L).coerceAtLeast(1L))
+            }
+            MusicQueueStore.appendPlayedHistory(this, entry)
+            broadcastEvent(EVENT_PLAYED_HISTORY_UPDATED, Bundle.EMPTY)
+        }
+    }
+
+    private fun resetActiveTrackListening(nextMediaId: String?, isPlayingNow: Boolean) {
+        mainHandler.removeCallbacks(historyFlushRunnable)
+        activeTrackId = nextMediaId?.trim().orEmpty()
+        activeTrackAccumMs = 0L
+        activeTrackPlayStartElapsedMs = if (isPlayingNow && activeTrackId.isNotEmpty()) {
+            SystemClock.elapsedRealtime()
+        } else {
+            0L
+        }
+        activeTrackLoggedId = ""
+        if (isPlayingNow && activeTrackId.isNotEmpty()) {
+            mainHandler.postDelayed(historyFlushRunnable, 3_000L)
+        }
+    }
+
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) {
                 consecutiveErrors = 0
+                startHistoryTimer()
+            } else {
+                flushActiveTrackListening(stillPlaying = false)
+                mainHandler.removeCallbacks(historyFlushRunnable)
             }
             persistSnapshot()
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            flushActiveTrackListening(stillPlaying = false)
             consecutiveErrors = 0
+            resetActiveTrackListening(mediaItem?.mediaId, player.isPlaying)
             persistSnapshot()
             checkReplenishNeeded()
         }
@@ -255,6 +353,7 @@ class MusicPlaybackService : MediaSessionService() {
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_ENDED) {
+                flushActiveTrackListening(stillPlaying = false)
                 // Playlist finished without repeat-all -> try native replenishment before stopping
                 checkReplenishNeeded(forceNow = true)
             }
@@ -704,6 +803,8 @@ class MusicPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        flushActiveTrackListening(stillPlaying = false)
+        mainHandler.removeCallbacks(historyFlushRunnable)
         persistSnapshot()
         ioExecutor.shutdownNow()
         mediaSession?.run {

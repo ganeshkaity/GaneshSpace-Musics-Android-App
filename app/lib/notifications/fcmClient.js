@@ -3,6 +3,8 @@
 import { getApp, getApps } from 'firebase/app';
 import { getMessaging, getToken, isSupported, onMessage } from 'firebase/messaging';
 import { getFirebaseConfig } from '../../firebase';
+import { isCapacitorAndroid } from '../native/capacitorApiShim';
+import { NativeMusicPlayer } from '../native/nativeMusicPlayer';
 
 const DEVICE_ID_KEY = 'gs_notification_device_id';
 const PUSH_CONSENT_KEY = 'gs_push_consent_v1';
@@ -29,6 +31,12 @@ export function getOrCreateDeviceId() {
 export function getDeviceMetadata() {
   if (typeof window === 'undefined') {
     return { deviceName: 'Web Browser', platform: 'web' };
+  }
+  if (isCapacitorAndroid()) {
+    return {
+      deviceName: 'GaneshSpace Music (Android)',
+      platform: 'android-app',
+    };
   }
   const ua = navigator.userAgent || '';
   const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
@@ -122,9 +130,64 @@ function withTimeout(promise, ms, errMessage) {
   ]);
 }
 
+export async function syncNativeFcmTokenWithServer({ uid = '', token = '' } = {}) {
+  const cleanToken = String(token || '').trim();
+  if (!cleanToken) {
+    throw new Error('Empty FCM device token.');
+  }
+  const deviceId = getOrCreateDeviceId();
+  const meta = getDeviceMetadata();
+
+  const res = await fetch('/api/notifications/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      uid: uid || '',
+      token: cleanToken,
+      deviceId,
+      deviceName: meta.deviceName,
+      platform: meta.platform,
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.success) {
+    throw new Error(data?.error || 'Failed to register push device with server.');
+  }
+
+  try {
+    window.localStorage.setItem(FCM_TOKEN_KEY, cleanToken);
+  } catch {}
+  setPushConsentState('granted');
+
+  return {
+    token: cleanToken,
+    tokenHash: data.tokenHash,
+    deviceId,
+    deviceName: meta.deviceName,
+  };
+}
+
 export async function registerDeviceForPush({ uid = '' } = {}) {
   if (typeof window === 'undefined') {
     throw new Error('Push notifications are only available in the browser.');
+  }
+
+  // Capacitor Android: use native Firebase Cloud Messaging (WebView does not support Web Push)
+  if (isCapacitorAndroid()) {
+    const permRes = await NativeMusicPlayer.requestNotificationPermission();
+    const status = permRes?.status || 'denied';
+    if (status !== 'granted') {
+      setPushConsentState('declined');
+      throw new Error(
+        'Notification permission was denied. Enable it in Android App Settings -> Notifications and try again.'
+      );
+    }
+    const tokenRes = await NativeMusicPlayer.getFcmToken();
+    const token = String(tokenRes?.token || '').trim();
+    if (!token) {
+      throw new Error('Could not obtain a native Firebase push token for this Android device.');
+    }
+    return syncNativeFcmTokenWithServer({ uid, token });
   }
 
   const ua = navigator.userAgent || '';

@@ -276,19 +276,25 @@ export async function getRecentlyPlayedSongs(uid) {
   }
 }
 
-export async function recordRecentlyPlayedLocalAndFirestore(uid, song) {
+export async function recordRecentlyPlayedLocalAndFirestore(uid, song, options = {}) {
   if (!uid) return [];
   const cleaned = cleanTrackForStorage(song);
   if (!cleaned) return [];
   const localKey = `gs_music_recent_${uid}`;
   const current = readLocalJson(localKey, []);
   const existing = current.find((s) => s.id === cleaned.id);
+  const playedAt =
+    typeof options?.playedAt === 'string' && options.playedAt.trim()
+      ? options.playedAt.trim()
+      : new Date().toISOString();
   const entry = {
     ...cleaned,
-    playedAt: new Date().toISOString(),
+    playedAt,
     userPlayCount: Number(existing?.userPlayCount || 0) + 1,
   };
-  const next = [entry, ...current.filter((s) => s.id !== cleaned.id)].slice(0, 100);
+  const next = [entry, ...current.filter((s) => s.id !== cleaned.id)]
+    .sort((a, b) => String(b.playedAt || '').localeCompare(String(a.playedAt || '')))
+    .slice(0, 100);
   writeLocalJson(localKey, next);
 
   if (db && uid) {

@@ -865,158 +865,28 @@ function MusicsHomeContent() {
         )}
       </main>
 
-      {/* Professional Black & Green Footer */}
-      <footer className="mt-14 border-t border-white/10 bg-[#0b0e0c]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-8 border-b border-white/10">
-            <div className="space-y-3">
-              <div className="flex items-center gap-2.5">
-                <BrandLogo size={34} />
-                <div>
-                  <span className="text-base font-black tracking-tight text-white block">
-                    GaneshSpace <span className="text-[#1ed760]">Music</span>
-                  </span>
-                  <span className="text-[11px] font-mono text-neutral-500">v {APP_VERSION}</span>
-                </div>
-              </div>
-              <p className="text-xs text-neutral-400 leading-relaxed max-w-xs">
-                Personalized streaming, lossless artwork matching, synced lyrics, custom playlists,
-                and uninterrupted radio playback across devices.
-              </p>
-            </div>
-
-            <div className="space-y-2.5">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#1ed760]">
-                Discover
-              </h3>
-              <ul className="space-y-2 text-xs text-neutral-400">
-                <li>
-                  <Link href="/musics" className="hover:text-white transition">
-                    Home Feed
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/musics/search" className="hover:text-white transition">
-                    Explore &amp; Search
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/musics/library" className="hover:text-white transition">
-                    Your Library
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/preferences" className="hover:text-white transition">
-                    Languages &amp; Favorite Artists
-                  </Link>
-                </li>
-              </ul>
-            </div>
-
-            <div className="space-y-2.5">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#1ed760]">
-                Account
-              </h3>
-              <ul className="space-y-2 text-xs text-neutral-400">
-                <li>
-                  <Link href="/profile" className="hover:text-white transition">
-                    Profile Overview
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/setting" className="hover:text-white transition">
-                    Account &amp; Security Settings
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/musics/library?tab=favorites" className="hover:text-white transition">
-                    Favorite Tracks
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/musics/library?tab=artists" className="hover:text-white transition">
-                    Followed Artists
-                  </Link>
-                </li>
-              </ul>
-            </div>
-
-            <div className="space-y-2.5">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#1ed760]">
-                Legal &amp; Support
-              </h3>
-              <ul className="space-y-2 text-xs text-neutral-400">
-                <li>
-                  <Link href="/privacy-policy" className="hover:text-white transition">
-                    Privacy Policy
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/data-deletion" className="hover:text-white transition">
-                    User Data Deletion
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/terms" className="hover:text-white transition">
-                    Terms &amp; Conditions
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/contact-us" className="hover:text-white transition">
-                    Contact Us &amp; Feedback
-                  </Link>
-                </li>
-              </ul>
-            </div>
+      {/* Random AoT Quote (clean minimal footer for Home page) */}
+      {!aotQuoteLoaded ? (
+        <section className="mt-12 border-t border-white/10 px-4 sm:px-6 lg:px-8 py-8">
+          <div className="max-w-lg mx-auto flex flex-col items-center gap-2">
+            <div className="h-3.5 w-3/4 bg-white/10 animate-pulse" />
+            <div className="h-2.5 w-28 bg-[#1ed760]/25 animate-pulse" />
           </div>
-
-          <div className="pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-neutral-500">
-            <p>&copy; 2026 GaneshSpace Music. All rights reserved.</p>
-            <div className="flex items-center gap-2 text-neutral-400">
-              <span className="w-2 h-2 rounded-full bg-[#1ed760]" aria-hidden="true" />
-            </div>
-          </div>
-        </div>
-      </footer>
-
-      {/* Bottom MoeCounter & Random AoT Quote (Container-free, Below Footer) */}
-      <section className="border-t border-white/10 bg-[#0b0e0c] px-4 sm:px-6 lg:px-8 py-8">
-        <div className="max-w-3xl mx-auto flex flex-col items-center text-center gap-5">
-          <div className="flex flex-col items-center gap-2.5">
-            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#1ed760]/85">
-              Total Visits
-            </span>
-            <img
-              src="https://api.sefinek.net/api/v2/moecounter/@ganeshspace-musics-h8k4m2?length=7&theme=default5-green&pixelated=true"
-              alt="GaneshSpace Music visitor counter"
-              loading="lazy"
-              referrerPolicy="no-referrer"
-              onError={(e) => {
-                e.currentTarget.style.display = 'none';
-              }}
-              className="h-9 sm:h-11 w-auto select-none"
-            />
-          </div>
-
-          {!aotQuoteLoaded ? (
-            <div className="max-w-lg w-full pt-2 border-t border-white/10 flex flex-col items-center gap-2">
-              <div className="h-3.5 w-3/4 bg-white/10 animate-pulse" />
-              <div className="h-2.5 w-28 bg-[#1ed760]/25 animate-pulse" />
-            </div>
-          ) : aotQuote ? (
-            <blockquote className="max-w-2xl space-y-2 pt-2 border-t border-white/10 w-full">
-              <p className="text-xs sm:text-sm italic text-neutral-300 leading-relaxed">
-                &ldquo;{aotQuote.quote}&rdquo;
-              </p>
-              {aotQuote.author && (
-                <footer className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#1ed760]">
-                  &mdash; {aotQuote.author}
-                </footer>
-              )}
-            </blockquote>
-          ) : null}
-        </div>
-      </section>
+        </section>
+      ) : aotQuote ? (
+        <section className="mt-12 border-t border-white/10 px-4 sm:px-6 lg:px-8 py-8">
+          <blockquote className="max-w-2xl mx-auto text-center space-y-2">
+            <p className="text-xs sm:text-sm italic text-neutral-300 leading-relaxed">
+              &ldquo;{aotQuote.quote}&rdquo;
+            </p>
+            {aotQuote.author && (
+              <footer className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#1ed760]">
+                &mdash; {aotQuote.author}
+              </footer>
+            )}
+          </blockquote>
+        </section>
+      ) : null}
 
       {!loading && Boolean(homeData) && (
         <>

@@ -3,14 +3,21 @@ package com.ganeshspace.musics
 import android.Manifest
 import android.content.ClipData
 import android.content.ComponentName
+import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.util.Base64
+import java.util.Locale
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -32,6 +39,7 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -42,6 +50,10 @@ import org.json.JSONObject
         Permission(
             alias = "notifications",
             strings = [Manifest.permission.POST_NOTIFICATIONS]
+        ),
+        Permission(
+            alias = "microphone",
+            strings = [Manifest.permission.RECORD_AUDIO]
         )
     ]
 )
@@ -53,6 +65,7 @@ class NativeMusicPlayerPlugin : Plugin() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var lastReportedVolume = 0.85f
     private var lastMuted = false
+    private var speechRecognizer: SpeechRecognizer? = null
 
     private val positionTicker = object : Runnable {
         override fun run() {
@@ -67,6 +80,26 @@ class NativeMusicPlayerPlugin : Plugin() {
     override fun load() {
         super.load()
         connectController()
+        MusicMessagingService.onTokenListener = { token ->
+            notifyListeners("fcmTokenRefreshed", JSObject().apply {
+                put("token", token)
+            })
+        }
+        MusicMessagingService.onMessageListener = { title, body, image, url ->
+            notifyListeners("fcmNotificationReceived", JSObject().apply {
+                put("title", title)
+                put("body", body)
+                put("image", image)
+                put("url", url)
+            })
+        }
+    }
+
+    fun emitNotificationOpen(url: String) {
+        if (url.isBlank()) return
+        notifyListeners("fcmNotificationOpened", JSObject().apply {
+            put("url", url)
+        })
     }
 
     private fun connectController(onReady: ((MediaController?) -> Unit)? = null) {
@@ -148,6 +181,9 @@ class NativeMusicPlayerPlugin : Plugin() {
                         put("fatal", args.getBoolean("fatal", false))
                     }
                     notifyListeners("playbackError", payload)
+                }
+                MusicPlaybackService.EVENT_PLAYED_HISTORY_UPDATED -> {
+                    notifyListeners("playedHistoryUpdated", JSObject())
                 }
             }
             return com.google.common.util.concurrent.Futures.immediateFuture(
@@ -597,18 +633,70 @@ class NativeMusicPlayerPlugin : Plugin() {
 
     @PluginMethod
     fun getAppInfo(call: PluginCall) {
-        var vc = 9L
-        var vn = "2.0"
+        var vc = 13L
+        var vn = "2.4"
         try {
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
             vc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
-            vn = info.versionName ?: "2.0"
+            vn = info.versionName ?: "2.4"
         } catch (_: Throwable) {
         }
         call.resolve(JSObject().apply {
             put("versionCode", vc)
             put("versionName", vn)
             put("batteryStatus", BatteryOptimizationHelper.getStatus(context))
+        })
+    }
+
+    @PluginMethod
+    fun drainPlayedHistory(call: PluginCall) {
+        val drained = MusicQueueStore.drainPlayedHistory(context)
+        call.resolve(JSObject().apply {
+            put("items", jsonArrayToJsArray(drained))
+        })
+    }
+
+    @PluginMethod
+    fun getFcmToken(call: PluginCall) {
+        try {
+            MusicMessagingService.ensureNotificationChannel(context)
+            FirebaseMessaging.getInstance().token
+                .addOnCompleteListener { task ->
+                    if (task.isSuccessful) {
+                        val token = task.result?.trim().orEmpty()
+                        if (token.isNotEmpty()) {
+                            MusicMessagingService.saveToken(context, token)
+                            call.resolve(JSObject().apply {
+                                put("token", token)
+                            })
+                        } else {
+                            call.reject("Firebase returned an empty FCM token.")
+                        }
+                    } else {
+                        val cached = MusicMessagingService.getSavedToken(context)
+                        if (cached.isNotEmpty()) {
+                            call.resolve(JSObject().apply {
+                                put("token", cached)
+                                put("cached", true)
+                            })
+                        } else {
+                            call.reject(
+                                task.exception?.message
+                                    ?: "Unable to retrieve Firebase Cloud Messaging token."
+                            )
+                        }
+                    }
+                }
+        } catch (t: Throwable) {
+            call.reject(t.message ?: "Firebase Cloud Messaging is unavailable.")
+        }
+    }
+
+    @PluginMethod
+    fun consumePendingNotificationUrl(call: PluginCall) {
+        val url = MusicMessagingService.consumePendingUrl(context)
+        call.resolve(JSObject().apply {
+            put("url", url)
         })
     }
 
@@ -780,7 +868,253 @@ class NativeMusicPlayerPlugin : Plugin() {
         }
     }
 
+    @PluginMethod
+    fun getMicrophonePermissionStatus(call: PluginCall) {
+        val status = resolveMicrophonePermissionStatus()
+        call.resolve(JSObject().apply {
+            put("status", status)
+        })
+    }
+
+    @PluginMethod
+    fun requestMicrophonePermission(call: PluginCall) {
+        if (ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            call.resolve(JSObject().apply { put("status", "granted") })
+            return
+        }
+        requestPermissionForAlias("microphone", call, "microphonePermissionCallback")
+    }
+
+    @PermissionCallback
+    private fun microphonePermissionCallback(call: PluginCall) {
+        val status = resolveMicrophonePermissionStatus()
+        call.resolve(JSObject().apply { put("status", status) })
+    }
+
+    private fun resolveMicrophonePermissionStatus(): String {
+        return if (ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            "granted"
+        } else {
+            val state = getPermissionState("microphone")
+            when (state.toString().lowercase()) {
+                "granted" -> "granted"
+                "denied" -> "denied"
+                else -> "prompt"
+            }
+        }
+    }
+
+    @PluginMethod
+    fun saveImageToGallery(call: PluginCall) {
+        val imageBase64 = call.getString("imageBase64", "") ?: ""
+        val rawName = call.getString("fileName", "gs-music-share.png") ?: "gs-music-share.png"
+        val cleanName = rawName.replace(Regex("[^a-zA-Z0-9._-]"), "_").let {
+            if (it.endsWith(".png", ignoreCase = true) || it.endsWith(".jpg", ignoreCase = true)) it else "$it.png"
+        }
+        val mimeType = call.getString("mimeType", "image/png") ?: "image/png"
+
+        if (imageBase64.isEmpty()) {
+            call.reject("Image data is empty.")
+            return
+        }
+
+        try {
+            val cleanB64 = imageBase64.substringAfter("base64,", imageBase64)
+            val bytes = Base64.decode(cleanB64, Base64.DEFAULT)
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, cleanName)
+                    put(MediaStore.Images.Media.MIME_TYPE, mimeType)
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/GaneshSpace Music")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+                val resolver = context.contentResolver
+                val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                if (uri == null) {
+                    call.reject("Unable to create image entry in Gallery.")
+                    return
+                }
+                resolver.openOutputStream(uri)?.use { out ->
+                    out.write(bytes)
+                    out.flush()
+                }
+                values.clear()
+                values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+                call.resolve(JSObject().apply {
+                    put("saved", true)
+                    put("fileName", cleanName)
+                    put("location", "Pictures/GaneshSpace Music")
+                    put("uri", uri.toString())
+                })
+            } else {
+                val picsDir = File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+                    "GaneshSpace Music"
+                )
+                if (!picsDir.exists()) picsDir.mkdirs()
+                val outFile = File(picsDir, cleanName)
+                FileOutputStream(outFile).use { fos ->
+                    fos.write(bytes)
+                    fos.flush()
+                }
+                val mediaScanIntent = Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE).apply {
+                    data = Uri.fromFile(outFile)
+                }
+                context.sendBroadcast(mediaScanIntent)
+                call.resolve(JSObject().apply {
+                    put("saved", true)
+                    put("fileName", cleanName)
+                    put("location", "Pictures/GaneshSpace Music")
+                    put("uri", Uri.fromFile(outFile).toString())
+                })
+            }
+        } catch (t: Throwable) {
+            call.reject(t.message ?: "Unable to save image to phone.")
+        }
+    }
+
+    @PluginMethod
+    fun startNativeVoiceSearch(call: PluginCall) {
+        val lang = call.getString("lang", "en-IN")?.takeIf { it.isNotBlank() } ?: "en-IN"
+        if (ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            call.reject("Microphone permission not granted.")
+            return
+        }
+
+        mainHandler.post {
+            try {
+                if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+                    call.reject("Speech recognition service is unavailable on this device.")
+                    return@post
+                }
+                destroySpeechRecognizerOnMain()
+
+                val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+                speechRecognizer = recognizer
+                recognizer.setRecognitionListener(object : RecognitionListener {
+                    override fun onReadyForSpeech(params: Bundle?) {
+                        notifyListeners("voiceStateChanged", JSObject().apply {
+                            put("listening", true)
+                            put("speaking", false)
+                        })
+                    }
+
+                    override fun onBeginningOfSpeech() {
+                        notifyListeners("voiceStateChanged", JSObject().apply {
+                            put("listening", true)
+                            put("speaking", true)
+                        })
+                    }
+
+                    override fun onRmsChanged(rmsdB: Float) {
+                        if (rmsdB > 4.5f) {
+                            notifyListeners("voiceSpeaking", JSObject().apply { put("speaking", true) })
+                        }
+                    }
+
+                    override fun onBufferReceived(buffer: ByteArray?) {}
+
+                    override fun onEndOfSpeech() {
+                        notifyListeners("voiceStateChanged", JSObject().apply {
+                            put("listening", true)
+                            put("speaking", false)
+                        })
+                    }
+
+                    override fun onError(error: Int) {
+                        val code = when (error) {
+                            SpeechRecognizer.ERROR_AUDIO -> "audio-capture"
+                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "not-allowed"
+                            SpeechRecognizer.ERROR_NO_MATCH,
+                            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "no-speech"
+                            SpeechRecognizer.ERROR_NETWORK,
+                            SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "network"
+                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "busy"
+                            else -> "unknown"
+                        }
+                        notifyListeners("voiceError", JSObject().apply { put("code", code) })
+                        notifyListeners("voiceStateChanged", JSObject().apply {
+                            put("listening", false)
+                            put("speaking", false)
+                        })
+                    }
+
+                    override fun onResults(results: Bundle?) {
+                        val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        val text = matches?.firstOrNull()?.trim().orEmpty()
+                        notifyListeners("voiceFinalResult", JSObject().apply { put("text", text) })
+                        notifyListeners("voiceStateChanged", JSObject().apply {
+                            put("listening", false)
+                            put("speaking", false)
+                        })
+                    }
+
+                    override fun onPartialResults(partialResults: Bundle?) {
+                        val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        val text = matches?.firstOrNull()?.trim().orEmpty()
+                        if (text.isNotEmpty()) {
+                            notifyListeners("voicePartialResult", JSObject().apply { put("text", text) })
+                        }
+                    }
+
+                    override fun onEvent(eventType: Int, params: Bundle?) {}
+                })
+
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang)
+                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                    putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+                }
+                recognizer.startListening(intent)
+                call.resolve(JSObject().apply { put("started", true) })
+            } catch (t: Throwable) {
+                call.reject(t.message ?: "Unable to start voice recognition.")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun stopNativeVoiceSearch(call: PluginCall) {
+        mainHandler.post {
+            destroySpeechRecognizerOnMain()
+            call.resolve()
+        }
+    }
+
+    private fun destroySpeechRecognizerOnMain() {
+        val sr = speechRecognizer
+        speechRecognizer = null
+        if (sr != null) {
+            try {
+                sr.stopListening()
+                sr.cancel()
+                sr.destroy()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
     override fun handleOnDestroy() {
+        mainHandler.post { destroySpeechRecognizerOnMain() }
+        MusicMessagingService.onTokenListener = null
+        MusicMessagingService.onMessageListener = null
         stopPositionTicker()
         controller?.removeListener(playerListener)
         controllerFuture?.let { MediaController.releaseFuture(it) }

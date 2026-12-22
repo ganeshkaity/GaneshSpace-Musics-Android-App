@@ -37,7 +37,12 @@ import VoiceSearchModal from './VoiceSearchModal';
 import AnimatedSearchPlaceholder from './AnimatedSearchPlaceholder';
 import { useTrendingPlaceholderTitles } from '../../lib/music/useTrendingPlaceholderTitles';
 
-export default function MusicNavbar({ initialQuery = '', onOpenSearchFocus }) {
+export default function MusicNavbar({
+  initialQuery = '',
+  onOpenSearchFocus,
+  transparent = false,
+  hideBrand = false,
+}) {
   const router = useRouter();
   const pathname = usePathname() || '/musics';
   const isSearchPage = pathname.startsWith('/musics/search');
@@ -230,9 +235,10 @@ export default function MusicNavbar({ initialQuery = '', onOpenSearchFocus }) {
     </div>
   );
 
-  const isMusicHome = pathname === '/musics' || pathname === '/';
-  const isExplore = pathname.startsWith('/musics/search') || pathname.startsWith('/musics/mood');
-  const isLibrary = pathname.startsWith('/musics/library');
+  const normalizedPathname = pathname === '/' ? '/' : pathname.replace(/\/+$/, '');
+  const isMusicHome = normalizedPathname === '/musics' || normalizedPathname === '/';
+  const isExplore = normalizedPathname.startsWith('/musics/search') || normalizedPathname.startsWith('/musics/mood');
+  const isLibrary = normalizedPathname.startsWith('/musics/library');
 
   return (
     <>
@@ -240,11 +246,13 @@ export default function MusicNavbar({ initialQuery = '', onOpenSearchFocus }) {
       className={`${
         isMusicHome
           ? 'fixed top-0 left-0 right-0 z-40 w-full transition-all duration-300'
-          : `relative z-40 w-full transition-colors duration-300 ${
-              scrolled
-                ? 'bg-black/40 backdrop-blur-xl border-b border-white/[0.12] shadow-lg'
-                : 'bg-white/[0.04] backdrop-blur-md border-b border-white/[0.08]'
-            }`
+          : transparent
+            ? 'relative z-40 w-full bg-transparent'
+            : `relative z-40 w-full transition-colors duration-300 ${
+                scrolled
+                  ? 'bg-black/40 backdrop-blur-xl border-b border-white/[0.12] shadow-lg'
+                  : 'bg-white/[0.04] backdrop-blur-md border-b border-white/[0.08]'
+              }`
       }`}
       style={
         isMusicHome
@@ -279,59 +287,38 @@ export default function MusicNavbar({ initialQuery = '', onOpenSearchFocus }) {
       }
     >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-12 md:h-14 flex items-center justify-between gap-3 md:gap-6">
-        {/* LEFT: Step Back + Home Buttons (hidden on / and /musics) + Crisp Editorial Brand */}
-        <div className="flex items-center gap-2.5 md:gap-3.5 shrink-0">
+        {/* LEFT: Icon-only Back (no Home button) + Brand name (no logo when Back is present) */}
+        <div className="flex items-center gap-2 shrink-0 min-w-0">
           {!isMusicHome && (
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={handleStepBack}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.10] hover:bg-white/[0.18] backdrop-blur-md border border-white/[0.16] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] text-xs font-bold text-white transition cursor-pointer shrink-0 active:scale-95"
-                title="Go Back"
-              >
-                <ArrowLeft size={14} />
-                <span>Back</span>
-              </button>
-
-              <Link
-                href="/musics"
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.10] hover:bg-white/[0.18] backdrop-blur-md border border-white/[0.16] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] text-xs font-bold text-white hover:text-[#1ed760] transition cursor-pointer shrink-0 active:scale-95"
-                title="Go to Home"
-                aria-label="Go to Home"
-              >
-                <Home size={14} />
-                <span>Home</span>
-              </Link>
-            </div>
+            <button
+              type="button"
+              onClick={handleStepBack}
+              className="w-9 h-9 -ml-1.5 flex items-center justify-center text-white/90 hover:text-white transition cursor-pointer shrink-0 active:scale-95"
+              title="Go Back"
+              aria-label="Go Back"
+            >
+              <ArrowLeft size={21} />
+            </button>
           )}
 
-          <Link
-            href="/musics"
-            className={`${isMusicHome ? 'flex' : 'hidden sm:flex'} items-center gap-2.5 group shrink-0`}
-          >
-            <BrandLogo size={28} className="shadow-md" />
-            <div className="leading-none">
-              <span className="text-sm md:text-base font-black tracking-tight text-white block">
-                GaneshSpace <span className="text-[#1ed760]">Music</span>
-              </span>
-            </div>
-          </Link>
+          {(!hideBrand || isMusicHome) && (
+            <Link
+              href="/musics"
+              className="flex items-center gap-2.5 group shrink-0"
+            >
+              {isMusicHome && <BrandLogo size={28} className="shadow-md" />}
+              <div className="leading-none">
+                <span className="text-sm md:text-base font-black tracking-tight text-white block">
+                  GaneshSpace <span className="text-[#1ed760]">Music</span>
+                </span>
+              </div>
+            </Link>
+          )}
         </div>
 
         {/* CENTER (Desktop): Clean Underline Tab Bar + Glass Search */}
         <div className="hidden md:flex items-center gap-6 flex-1 min-w-0 justify-end">
           <nav aria-label="Music Sections" className="flex items-center gap-5 shrink-0 h-14">
-            <Link
-              href="/musics"
-              className={`h-full flex items-center gap-1.5 text-xs font-bold border-b-2 transition ${
-                isMusicHome
-                  ? 'border-[#1ed760] text-white'
-                  : 'border-transparent text-neutral-400 hover:text-white'
-              }`}
-            >
-              <Home size={14} />
-              <span>Home</span>
-            </Link>
             <Link
               href="/musics/search"
               className={`h-full flex items-center gap-1.5 text-xs font-bold border-b-2 transition ${
@@ -383,15 +370,15 @@ export default function MusicNavbar({ initialQuery = '', onOpenSearchFocus }) {
                 setMobileSearchOpen((o) => !o);
               }
             }}
-            className={`md:hidden w-8 h-8 rounded-lg flex items-center justify-center transition cursor-pointer ${
+            className={`md:hidden w-9 h-9 flex items-center justify-center transition cursor-pointer ${
               !isSearchPage && mobileSearchOpen
-                ? 'bg-[#1ed760] text-black border-[#1ed760]'
-                : ' shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] text-white'
+                ? 'text-[#1ed760]'
+                : 'text-white/90 hover:text-white'
             }`}
             title={isSearchPage ? 'Focus Search Bar' : 'Toggle Search'}
             aria-label={isSearchPage ? 'Focus Search Bar' : 'Toggle Search'}
           >
-            {!isSearchPage && mobileSearchOpen ? <X size={15} /> : <Search size={15} />}
+            {!isSearchPage && mobileSearchOpen ? <X size={19} /> : <Search size={19} />}
           </button>
 
           {/* Desktop Quick Actions (hidden on mobile < md) */}
@@ -467,12 +454,12 @@ export default function MusicNavbar({ initialQuery = '', onOpenSearchFocus }) {
           <button
             type="button"
             onClick={openMobileMenu}
-            className="md:hidden w-8 h-8 rounded-lg flex items-center justify-center  shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] text-white transition cursor-pointer shrink-0"
+            className="md:hidden w-9 h-9 flex items-center justify-center text-white/90 hover:text-white transition cursor-pointer shrink-0"
             title="Open Menu"
             aria-label="Open Navigation Menu"
             aria-expanded={mobileMenuOpen}
           >
-            <Menu size={17} />
+            <Menu size={20} />
           </button>
         </div>
       </div>

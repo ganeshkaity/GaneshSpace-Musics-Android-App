@@ -70,6 +70,14 @@ export default function LegalShell({ activePath = '', title, subtitle, lastUpdat
                 {item.label}
               </Link>
             ))}
+            <a
+              href="https://github.com/ganeshkaity/GaneshSpace-Musics"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#1ed760] hover:underline transition"
+            >
+              GitHub Repository
+            </a>
           </div>
         </div>
       </footer>

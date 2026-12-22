@@ -165,20 +165,6 @@ function AnalyticsPageContent() {
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 space-y-8">
         <header className="flex items-center gap-3 pb-4 border-b border-white/10">
-          <button
-            type="button"
-            onClick={() => {
-              if (typeof window !== 'undefined' && window.history.length > 1) {
-                router.back();
-              } else {
-                router.push('/profile');
-              }
-            }}
-            className="w-9 h-9 -ml-1.5 flex items-center justify-center rounded-lg text-neutral-300 hover:text-white hover:bg-white/10 transition cursor-pointer"
-            aria-label="Go back"
-          >
-            <ArrowLeft size={20} />
-          </button>
           <div>
             <h1 className="text-2xl font-black tracking-tight text-white">Analytics</h1>
             <p className="text-xs text-neutral-400">Your music library &amp; listening snapshot</p>
@@ -209,9 +195,6 @@ function AnalyticsPageContent() {
         <section className="space-y-4 pb-6 border-b border-white/10">
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="text-base font-bold text-white">Library Breakdown</h2>
-            <span className="text-xs text-neutral-400">
-              {totalPlaylistTracks} playlist tracks &bull; {formatHoursAndMins(estRecentListeningSec)} recent audio
-            </span>
           </div>
 
           {breakdown.total > 0 ? (
@@ -353,7 +336,7 @@ function AnalyticsPageContent() {
         <section className="space-y-4 pb-6 border-b border-white/10">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-bold text-white">
-              Following Artists ({safeFollowed.length})
+              Following Artists - {safeFollowed.length}
             </h2>
             <Link
               href="/preferences"
@@ -429,6 +412,22 @@ function AnalyticsPageContent() {
               ))}
             </div>
           )}
+        </section>
+        {/* Total Visits Counter */}
+        <section className="pt-6 border-t border-white/10 flex flex-col items-center text-center gap-2.5">
+          <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#1ed760]/85">
+            Total Visits
+          </span>
+          <img
+            src="https://api.sefinek.net/api/v2/moecounter/@ganeshspace-musics-h8k4m2?length=7&theme=default5-green&pixelated=true"
+            alt="GaneshSpace Music visitor counter"
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
+            className="h-9 sm:h-11 w-auto select-none"
+          />
         </section>
       </div>
     </div>

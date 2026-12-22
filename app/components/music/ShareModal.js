@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { resolveCoverColor } from '../../hooks/music/useDominantColor';
 import { formatDurationCompact } from '../../lib/music/matchers';
-import { isCapacitorAndroid } from '../../lib/native/capacitorApiShim';
+import { DEFAULT_BACKEND_ORIGIN, isCapacitorAndroid } from '../../lib/native/capacitorApiShim';
 import { NativeMusicPlayer } from '../../lib/native/nativeMusicPlayer';
 
 const APP_TARGET_PACKAGES = {
@@ -429,7 +429,30 @@ export default function ShareModal({ item, onClose }) {
   }, []);
 
   useEffect(() => {
-    if (!item) return undefined;
+    if (!item || typeof document === 'undefined') return undefined;
+    const html = document.documentElement;
+    const body = document.body;
+    const scrollY = window.scrollY || window.pageYOffset || 0;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevHtmlOverscroll = html.style.overscrollBehavior;
+    const prevBodyOverflow = body.style.overflow;
+    const prevBodyOverscroll = body.style.overscrollBehavior;
+    const prevBodyPosition = body.style.position;
+    const prevBodyTop = body.style.top;
+    const prevBodyLeft = body.style.left;
+    const prevBodyRight = body.style.right;
+    const prevBodyWidth = body.style.width;
+
+    html.style.overflow = 'hidden';
+    html.style.overscrollBehavior = 'none';
+    body.style.overflow = 'hidden';
+    body.style.overscrollBehavior = 'none';
+    body.style.position = 'fixed';
+    body.style.top = `-${scrollY}px`;
+    body.style.left = '0';
+    body.style.right = '0';
+    body.style.width = '100%';
+
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         if (pendingTarget) {
@@ -440,15 +463,38 @@ export default function ShareModal({ item, onClose }) {
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      html.style.overscrollBehavior = prevHtmlOverscroll;
+      body.style.overflow = prevBodyOverflow;
+      body.style.overscrollBehavior = prevBodyOverscroll;
+      body.style.position = prevBodyPosition;
+      body.style.top = prevBodyTop;
+      body.style.left = prevBodyLeft;
+      body.style.right = prevBodyRight;
+      body.style.width = prevBodyWidth;
+      window.scrollTo(0, scrollY);
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [item, onClose, pendingTarget]);
 
   const shareUrl = useMemo(() => {
     if (!item) return '';
+    const publicOrigin = DEFAULT_BACKEND_ORIGIN.replace(/\/+$/, '');
     if (item.url) {
-      if (item.url.startsWith('http://') || item.url.startsWith('https://')) return item.url;
-      if (typeof window !== 'undefined') return `${window.location.origin}${item.url}`;
-      return item.url;
+      if (item.url.startsWith('http://') || item.url.startsWith('https://')) {
+        try {
+          const parsed = new URL(item.url);
+          if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
+            return `${publicOrigin}${parsed.pathname}${parsed.search}${parsed.hash}`;
+          }
+          return item.url;
+        } catch {
+          return item.url;
+        }
+      }
+      const rel = item.url.startsWith('/') ? item.url : `/${item.url}`;
+      return `${publicOrigin}${rel}`;
     }
     const kindPath =
       item.kind === 'album'
@@ -456,7 +502,7 @@ export default function ShareModal({ item, onClose }) {
         : item.kind === 'playlist'
           ? `/musics/playlist/${encodeURIComponent(item.id || '')}`
           : `/musics/song/${encodeURIComponent(item.id || '')}`;
-    return typeof window !== 'undefined' ? `${window.location.origin}${kindPath}` : kindPath;
+    return `${publicOrigin}${kindPath}`;
   }, [item]);
 
   const kindLabel = useMemo(() => {
@@ -854,13 +900,34 @@ export default function ShareModal({ item, onClose }) {
     }
   }, [item?.title, shareUrl]);
 
-  const handleDownloadImage = useCallback(() => {
+  const handleDownloadImage = useCallback(async () => {
     const blob = lastBlobRef.current;
     if (!blob) return;
+    const fileName = `gs-music-${slugify(item?.title)}.png`;
+
+    if (isCapacitorAndroid()) {
+      try {
+        const imageBase64 = await blobToBase64(blob);
+        const res = await NativeMusicPlayer.saveImageToGallery({
+          imageBase64,
+          fileName,
+          mimeType: 'image/png',
+        });
+        setStatusMsg(
+          res?.location
+            ? `Saved to Gallery (${res.location}).`
+            : 'Saved PNG to Gallery.'
+        );
+      } catch (err) {
+        setStatusMsg(err?.message || 'Unable to save PNG on this phone.');
+      }
+      return;
+    }
+
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `gs-music-${slugify(item?.title)}.png`;
+    a.download = fileName;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

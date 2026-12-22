@@ -124,7 +124,7 @@ export default function MobileInstallPrompt() {
       }
 
       // Let CookieConsentBanner and PushNotificationPrompt finish first on /musics
-      const onHome = pathname === '/musics';
+      const onHome = pathname === '/musics' || pathname === '/musics/';
       if (onHome) {
         if (!getCookieConsentState()) {
           setMode(null);

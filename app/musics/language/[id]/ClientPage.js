@@ -71,7 +71,7 @@ function LanguageDiscoveryContent() {
         background: `linear-gradient(180deg, ${topLangHex} 0%, #121212 360px, #121212 100%)`,
       }}
     >
-      <MusicNavbar />
+      <MusicNavbar transparent />
       {loading ? (
         <MusicDetailSkeleton />
       ) : (

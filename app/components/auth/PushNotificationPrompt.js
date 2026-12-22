@@ -2,15 +2,18 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import BrandLogo from '../music/BrandLogo';
 import { getCookieConsentState } from './CookieConsentBanner';
 import {
   getPushConsentState,
+  getStoredFcmToken,
   registerDeviceForPush,
   setPushConsentState,
   subscribeForegroundPush,
+  syncNativeFcmTokenWithServer,
 } from '../../lib/notifications/fcmClient';
 import { isCapacitorAndroid } from '../../lib/native/capacitorApiShim';
 import { NativeMusicPlayer } from '../../lib/native/nativeMusicPlayer';
@@ -54,9 +57,17 @@ export default function PushNotificationPrompt() {
           if (cancelled) return;
           const nativeStatus = nativeRes?.status || 'prompt';
           if (nativeStatus === 'granted') {
-            if (!pushConsent || pushConsent.status !== 'granted') {
-              setPushConsentState('granted');
-              registerDeviceForPush({ uid }).catch(() => {});
+            const hasToken = Boolean(getStoredFcmToken());
+            if (!pushConsent || pushConsent.status !== 'granted' || !hasToken) {
+              // Permission already granted (e.g., upgraded from v2.0): silently fetch & register real native FCM token
+              NativeMusicPlayer.getFcmToken()
+                .then((tokRes) => {
+                  if (tokRes?.token) {
+                    return syncNativeFcmTokenWithServer({ uid, token: tokRes.token });
+                  }
+                  return null;
+                })
+                .catch(() => {});
             }
             setVisible(false);
             return;
@@ -159,19 +170,6 @@ export default function PushNotificationPrompt() {
     setBusy(true);
     setErrMsg('');
     try {
-      if (isCapacitorAndroid()) {
-        const res = await NativeMusicPlayer.requestNotificationPermission();
-        if (res?.status === 'granted') {
-          setPushConsentState('granted');
-          // Best-effort FCM web token sync (do not block native notification consent on WebView push limits)
-          registerDeviceForPush({ uid }).catch(() => {});
-          setVisible(false);
-          return;
-        }
-        setPushConsentState('declined');
-        setVisible(false);
-        return;
-      }
       await registerDeviceForPush({ uid });
       setVisible(false);
     } catch (err) {
@@ -260,6 +258,7 @@ export default function PushNotificationPrompt() {
  * to the native OS/mobile notification tray and trigger scheduled push heartbeat checks.
  */
 export function PushNotificationRuntime() {
+  const router = useRouter();
   const { currentUser } = useAuth();
   const uid = currentUser?.uid || '';
 
@@ -267,8 +266,81 @@ export function PushNotificationRuntime() {
     if (typeof window === 'undefined') return undefined;
 
     let unsubscribe = () => {};
+    const nativeHandles = [];
+    let disposed = false;
+
+    const navigateFromNotification = (rawUrl) => {
+      const clean = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+      if (clean && clean.startsWith('/') && !clean.startsWith('//')) {
+        router.push(clean);
+      }
+    };
+
+    if (isCapacitorAndroid()) {
+      // Handle cold-start notification tap
+      NativeMusicPlayer.consumePendingNotificationUrl()
+        .then((res) => {
+          if (!disposed && res?.url) {
+            navigateFromNotification(res.url);
+          }
+        })
+        .catch(() => {});
+
+      // Handle warm-start / in-app notification tap
+      NativeMusicPlayer.addListener('fcmNotificationOpened', (evt) => {
+        if (!disposed && evt?.url) {
+          navigateFromNotification(evt.url);
+        }
+      })
+        .then((h) => {
+          if (disposed) h?.remove?.();
+          else nativeHandles.push(h);
+        })
+        .catch(() => {});
+
+      // Silently sync refreshed native FCM tokens when logged in & permitted
+      NativeMusicPlayer.addListener('fcmTokenRefreshed', (evt) => {
+        if (disposed || !evt?.token || !uid) return;
+        const consent = getPushConsentState();
+        if (consent?.status === 'declined' || consent?.status === 'paused') return;
+        NativeMusicPlayer.getNotificationPermissionStatus()
+          .then((res) => {
+            if (res?.status === 'granted') {
+              return syncNativeFcmTokenWithServer({ uid, token: evt.token });
+            }
+            return null;
+          })
+          .catch(() => {});
+      })
+        .then((h) => {
+          if (disposed) h?.remove?.();
+          else nativeHandles.push(h);
+        })
+        .catch(() => {});
+
+      // Keep native FCM token synced once logged in if permission was already granted
+      if (uid) {
+        const consent = getPushConsentState();
+        if (!consent || consent.status === 'granted') {
+          NativeMusicPlayer.getNotificationPermissionStatus()
+            .then((res) => {
+              if (disposed || res?.status !== 'granted') return null;
+              return NativeMusicPlayer.getFcmToken().then((tokRes) => {
+                if (disposed || !tokRes?.token) return null;
+                if (tokRes.token === getStoredFcmToken() && consent?.status === 'granted') {
+                  return null;
+                }
+                return syncNativeFcmTokenWithServer({ uid, token: tokRes.token });
+              });
+            })
+            .catch(() => {});
+        }
+      }
+    }
 
     const presentForegroundPush = async ({ title, body, image, url, tag }) => {
+      // On Capacitor Android, MusicMessagingService displays foreground notifications natively
+      if (isCapacitorAndroid()) return;
       // Display strictly in the native OS/mobile push notification tray (no in-app modal/toast)
       try {
         if ('Notification' in window && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
@@ -292,6 +364,7 @@ export function PushNotificationRuntime() {
     };
 
     const attachListener = () => {
+      if (isCapacitorAndroid()) return;
       if (typeof unsubscribe === 'function') unsubscribe();
       unsubscribe = () => {};
       if ('Notification' in window && Notification.permission === 'granted') {
@@ -354,6 +427,12 @@ export function PushNotificationRuntime() {
     const interval = setInterval(() => pingHeartbeat(false), 5 * 60 * 1000);
 
     return () => {
+      disposed = true;
+      nativeHandles.forEach((h) => {
+        try {
+          h?.remove?.();
+        } catch {}
+      });
       if (typeof unsubscribe === 'function') unsubscribe();
       clearTimeout(initTimer);
       clearInterval(interval);
@@ -361,7 +440,7 @@ export function PushNotificationRuntime() {
       window.removeEventListener('gs_push_consent_updated', onConsentUpdated);
       window.removeEventListener('gs_show_push_preview', onDirectPreview);
     };
-  }, [uid]);
+  }, [uid, router]);
 
   return null;
 }

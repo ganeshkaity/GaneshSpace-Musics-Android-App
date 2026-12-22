@@ -232,23 +232,20 @@ function MusicLibraryContent() {
             background: `linear-gradient(180deg, ${activePalette.topColor} 0%, ${activePalette.midColor} 38%, #121212 72%, #121212 100%)`,
           }}
         >
-          {/* Sticky Translucent Modal Header */}
-          <header className="sticky top-0 z-20 bg-black/20 backdrop-blur-lg border-b border-white/[0.08]">
+          {/* Transparent Modal Header (Simple Icons Only — no brand text, no bg) */}
+          <header className="relative z-20 bg-transparent">
             <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={closePlaylistModal}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/25 hover:bg-black/45 border border-white/10 text-xs font-bold text-white transition cursor-pointer"
+                className="w-9 h-9 -ml-1.5 flex items-center justify-center text-white/90 hover:text-white transition cursor-pointer shrink-0 active:scale-95"
+                title="Go Back"
+                aria-label="Go Back"
               >
-                <ArrowLeft size={15} />
-                <span>Back</span>
+                <ArrowLeft size={21} />
               </button>
 
-              <p className="text-xs sm:text-sm font-black text-white truncate max-w-[50%]">
-                {activePlaylist.name}
-              </p>
-
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -258,22 +255,24 @@ function MusicLibraryContent() {
                       return next;
                     });
                   }}
-                  className={`p-2 rounded-lg border transition cursor-pointer ${
+                  className={`w-9 h-9 flex items-center justify-center transition cursor-pointer ${
                     modalSearchOpen || modalTrackQuery
-                      ? 'bg-[#1ed760] text-black border-[#1ed760]'
-                      : 'bg-black/25 hover:bg-black/45 border-white/10 text-white'
+                      ? 'text-[#1ed760]'
+                      : 'text-white/90 hover:text-white'
                   }`}
                   title="Search tracks in playlist"
+                  aria-label="Search tracks in playlist"
                 >
-                  <Search size={15} />
+                  <Search size={19} />
                 </button>
                 <button
                   type="button"
                   onClick={closePlaylistModal}
-                  className="p-2 rounded-lg bg-black/25 hover:bg-black/45 border border-white/10 text-white transition cursor-pointer"
+                  className="w-9 h-9 flex items-center justify-center text-white/90 hover:text-white transition cursor-pointer"
                   title="Close Playlist"
+                  aria-label="Close Playlist"
                 >
-                  <X size={15} />
+                  <X size={19} />
                 </button>
               </div>
             </div>
@@ -724,7 +723,15 @@ function MusicLibraryContent() {
             ) : (
               <div className="space-y-0.5">
                 {favorites.map((song, idx) => (
-                  <TrackRow key={`lib-fav-${song.id}`} song={song} index={idx} queueContext={favorites} hideIndex />
+                  <TrackRow
+                    key={`lib-fav-${song.id}`}
+                    song={song}
+                    index={idx}
+                    queueContext={favorites}
+                    clickToPlay
+                    compactMenu
+                    hideIndex
+                  />
                 ))}
               </div>
             )}
@@ -762,6 +769,8 @@ function MusicLibraryContent() {
                     song={song}
                     index={idx}
                     queueContext={recentlyPlayed}
+                    clickToPlay
+                    compactMenu
                     hideIndex
                   />
                 ))}

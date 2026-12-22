@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Mic, MicOff, Search, X } from 'lucide-react';
 import { useMusicPlayer } from '../../context/MusicPlayerContext';
+import { isCapacitorAndroid } from '../../lib/native/capacitorApiShim';
+import { NativeMusicPlayer } from '../../lib/native/nativeMusicPlayer';
 
 const VOICE_LANG_OPTIONS = [
   { code: 'en-IN', label: 'Auto / IN' },
@@ -23,6 +25,7 @@ export default function VoiceSearchModal({ isOpen, onClose, onResult }) {
   const [voiceLang, setVoiceLang] = useState('en-IN');
 
   const recognitionRef = useRef(null);
+  const nativeHandlesRef = useRef([]);
   const speechHoldTimerRef = useRef(null);
   const submittedRef = useRef(false);
   const switchingLangRef = useRef(false);
@@ -46,6 +49,15 @@ export default function VoiceSearchModal({ isOpen, onClose, onResult }) {
     if (speechHoldTimerRef.current) {
       clearTimeout(speechHoldTimerRef.current);
       speechHoldTimerRef.current = null;
+    }
+    if (isCapacitorAndroid()) {
+      nativeHandlesRef.current.forEach((h) => {
+        try {
+          h?.remove?.();
+        } catch {}
+      });
+      nativeHandlesRef.current = [];
+      NativeMusicPlayer.stopNativeVoiceSearch().catch(() => {});
     }
     const rec = recognitionRef.current;
     recognitionRef.current = null;
@@ -77,8 +89,96 @@ export default function VoiceSearchModal({ isOpen, onClose, onResult }) {
   }, []);
 
   const startListening = useCallback(
-    (langCode) => {
+    async (langCode) => {
       if (typeof window === 'undefined') return;
+
+      // On Capacitor Android, use native SpeechRecognizer (Android System WebView's
+      // webkitSpeechRecognition fails with "not-allowed" even when RECORD_AUDIO is granted).
+      if (isCapacitorAndroid()) {
+        stopRecognition();
+        submittedRef.current = false;
+        setSupported(true);
+        setErrorMsg('');
+        setTranscript('');
+
+        try {
+          const permRes = await NativeMusicPlayer.requestMicrophonePermission();
+          if (permRes?.status !== 'granted') {
+            setListening(false);
+            setErrorMsg('Microphone permission denied. Please allow mic access in Android App Settings and try again.');
+            return;
+          }
+        } catch {
+          setListening(false);
+          setErrorMsg('Unable to request microphone permission. Please allow mic access in App Settings.');
+          return;
+        }
+
+        pauseAudioRef.current?.();
+
+        const bindNative = (evtName, fn) =>
+          NativeMusicPlayer.addListener(evtName, fn)
+            .then((h) => {
+              nativeHandlesRef.current.push(h);
+            })
+            .catch(() => {});
+
+        await Promise.all([
+          bindNative('voiceStateChanged', (evt) => {
+            if (typeof evt?.listening === 'boolean') setListening(evt.listening);
+            if (typeof evt?.speaking === 'boolean') setSpeaking(evt.speaking);
+          }),
+          bindNative('voiceSpeaking', (evt) => {
+            if (evt?.speaking) markSpeakingActive(750);
+          }),
+          bindNative('voicePartialResult', (evt) => {
+            if (evt?.text) {
+              markSpeakingActive(850);
+              setTranscript(String(evt.text));
+            }
+          }),
+          bindNative('voiceFinalResult', (evt) => {
+            const clean = String(evt?.text || '').trim();
+            if (clean && !submittedRef.current) {
+              submittedRef.current = true;
+              setTranscript(clean);
+              stopRecognition();
+              resumeAudioRef.current?.();
+              onResultRef.current?.(clean);
+              onCloseRef.current?.();
+            }
+          }),
+          bindNative('voiceError', (evt) => {
+            const code = String(evt?.code || '');
+            if (code === 'not-allowed') {
+              setErrorMsg('Microphone permission denied. Please allow mic access in Android App Settings and try again.');
+            } else if (code === 'no-speech') {
+              setErrorMsg('No speech detected. Tap the mic and speak clearly.');
+            } else if (code === 'audio-capture') {
+              setErrorMsg('No microphone detected on this device.');
+            } else if (code === 'network') {
+              setErrorMsg('Network error during voice recognition. Please try again.');
+            } else if (code !== 'busy') {
+              setErrorMsg('Could not capture voice right now. Please try again.');
+            }
+            setListening(false);
+            if (!switchingLangRef.current) {
+              resumeAudioRef.current?.();
+            }
+          }),
+        ]);
+
+        try {
+          await NativeMusicPlayer.startNativeVoiceSearch({ lang: langCode || voiceLang || 'en-IN' });
+          setListening(true);
+        } catch (err) {
+          setErrorMsg(err?.message || 'Unable to start native voice recognition.');
+          setListening(false);
+          resumeAudioRef.current?.();
+        }
+        return;
+      }
+
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRec) {
         setSupported(false);
@@ -92,6 +192,7 @@ export default function VoiceSearchModal({ isOpen, onClose, onResult }) {
       setSupported(true);
       setErrorMsg('');
       setTranscript('');
+
       pauseAudioRef.current?.();
 
       try {

@@ -133,7 +133,7 @@ function ArtistProfileContent() {
         background: `linear-gradient(180deg, ${palette.topColor} 0%, ${palette.midColor} 320px, #121212 580px, #121212 100%)`,
       }}
     >
-      <MusicNavbar />
+      <MusicNavbar transparent hideBrand />
 
       {loading ? (
         <MusicDetailSkeleton />
@@ -237,23 +237,39 @@ function ArtistProfileContent() {
             {songs.length === 0 ? (
               <p className="text-xs text-neutral-400 px-1 py-4">No popular songs available for this artist.</p>
             ) : (
-              <div className="space-y-0.5">
-                {songs.map((song, idx) => (
-                  <TrackRow key={`${song.id}-${idx}`} song={song} index={idx} queueContext={songs} />
-                ))}
-              </div>
-            )}
+              <div className="relative">
+                <div className="space-y-0.5">
+                  {songs.map((song, idx) => (
+                    <TrackRow
+                      key={`${song.id}-${idx}`}
+                      song={song}
+                      index={idx}
+                      queueContext={songs}
+                      clickToPlay
+                      compactMenu
+                      hideIndex
+                    />
+                  ))}
+                </div>
 
-            {profile?.hasMoreSongs && (
-              <div className="pt-3 text-left sm:text-center">
-                <button
-                  type="button"
-                  disabled={loadingMore}
-                  onClick={loadMoreSongs}
-                  className="px-5 py-2.5 rounded-lg bg-[#242424] hover:bg-[#303030] border border-white/10 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
-                >
-                  {loadingMore ? 'Loading Discography...' : 'Load More Songs'}
-                </button>
+                {profile?.hasMoreSongs && (
+                  <div
+                    className="relative -mt-20 pt-24 pb-3 flex items-end justify-center pointer-events-none"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, rgba(18,18,18,0) 0%, rgba(18,18,18,0.82) 55%, #121212 100%)',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      disabled={loadingMore}
+                      onClick={loadMoreSongs}
+                      className="pointer-events-auto text-center text-xs sm:text-sm font-bold tracking-wide text-neutral-200 hover:text-[#1ed760] transition cursor-pointer disabled:opacity-50 px-6 py-2"
+                    >
+                      {loadingMore ? 'Loading Discography...' : 'Load More Songs'}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </section>

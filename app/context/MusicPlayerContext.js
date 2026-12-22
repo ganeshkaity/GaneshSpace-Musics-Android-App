@@ -311,8 +311,80 @@ export function MusicPlayerProvider({ children }) {
     [buildNativeQueueContext]
   );
 
+  const parseNativeTrackObj = useCallback((rawTrack) => {
+    if (!rawTrack) return null;
+    if (rawTrack.rawJson) {
+      try {
+        const parsed = JSON.parse(rawTrack.rawJson);
+        if (parsed && parsed.id) return parsed;
+      } catch {}
+    }
+    if (!rawTrack.id) return null;
+    return {
+      id: String(rawTrack.id),
+      title: String(rawTrack.title || 'Unknown Track'),
+      primaryArtistsText: String(rawTrack.artist || 'GaneshSpace Music'),
+      albumName: String(rawTrack.album || ''),
+      image: String(rawTrack.artworkUrl || ''),
+      streamUrl: String(rawTrack.streamUrl || ''),
+      durationSec: Number(rawTrack.durationSec || 0),
+      isPreviewOnly: Boolean(rawTrack.isPreview),
+    };
+  }, []);
+
+  const drainNativePlayedHistoryRef = useRef(null);
+  const drainingHistoryRef = useRef(false);
+
+  const drainNativePlayedHistory = useCallback(async (explicitUid = '') => {
+    if (!isNativeAudioRef.current || drainingHistoryRef.current) return;
+    const activeUid = explicitUid || uidRef.current;
+    // Wait until auth uid is available so drained tracks are never dropped before login loads
+    if (!activeUid) return;
+    drainingHistoryRef.current = true;
+    try {
+      const res = await NativeMusicPlayer.drainPlayedHistory();
+      const items = Array.isArray(res?.items) ? res.items : [];
+      if (items.length === 0) return;
+
+      let latestRecent = null;
+      for (const entry of items) {
+        const track = parseNativeTrackObj(entry);
+        if (!track?.id) continue;
+        const playedAt =
+          typeof entry?.playedAt === 'string' && entry.playedAt.trim()
+            ? entry.playedAt.trim()
+            : new Date().toISOString();
+        const listenedSeconds = Math.max(1, Math.round(Number(entry?.listenedSeconds || 12)));
+        latestRecent = await recordRecentlyPlayedLocalAndFirestore(activeUid, track, { playedAt });
+        fetch('/api/music/stats', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: activeUid,
+            song: track,
+            listenedSeconds,
+          }),
+        }).catch(() => {});
+      }
+      if (Array.isArray(latestRecent) && latestRecent.length > 0) {
+        setRecentlyPlayed(latestRecent);
+      }
+    } catch {
+      // Non-fatal: history remains queued on native side if bridge call failed
+    } finally {
+      drainingHistoryRef.current = false;
+    }
+  }, [parseNativeTrackObj]);
+
+  useEffect(() => {
+    drainNativePlayedHistoryRef.current = drainNativePlayedHistory;
+  }, [drainNativePlayedHistory]);
+
   const logListeningIfReady = useCallback((activeTrack) => {
     if (!activeTrack) return;
+    // On Capacitor Android, MusicPlaybackService natively tracks play time (including screen-off)
+    // and commits to SharedPreferences for drainNativePlayedHistory() to avoid double-counting.
+    if (isNativeAudioRef.current) return;
     const activeSource = getEffectiveStreamUrl(activeTrack, settingsRef.current);
     const activeUid = uidRef.current;
     if (
@@ -415,6 +487,8 @@ export function MusicPlayerProvider({ children }) {
             setPlaybackError(String(st.error));
           }
         }
+        // Catch up any songs played while screen was off or before reload
+        drainNativePlayedHistoryRef.current?.();
       } catch {}
     };
 
@@ -512,6 +586,11 @@ export function MusicPlayerProvider({ children }) {
       }
     });
 
+    bind('playedHistoryUpdated', () => {
+      if (disposed) return;
+      drainNativePlayedHistoryRef.current?.();
+    });
+
     bind('queueChanged', (evt) => {
       if (disposed) return;
       const parsedQueue = Array.isArray(evt?.tracks)
@@ -584,6 +663,10 @@ export function MusicPlayerProvider({ children }) {
     setRecentPlaylists(recPls);
     setPlaylists(pls);
     setFollowedArtists(artists);
+    // Drain any tracks played natively while screen was off / before load so they merge on top of Firestore history
+    if (isNativeAudioRef.current) {
+      drainNativePlayedHistoryRef.current?.(targetUid);
+    }
   }, []);
 
   // Load persisted library & player state once auth settles or user switches
@@ -2059,6 +2142,8 @@ export function MusicPlayerProvider({ children }) {
         return;
       }
       if (isNativeAudioRef.current) {
+        // Flush any songs played natively while the screen was off into Continue Listening + stats
+        drainNativePlayedHistoryRef.current?.();
         NativeMusicPlayer.getQueue()
           .then((qRes) => {
             if (Array.isArray(qRes?.tracks) && qRes.tracks.length > 0) {

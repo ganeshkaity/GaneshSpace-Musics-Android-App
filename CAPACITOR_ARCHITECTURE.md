@@ -15,8 +15,8 @@ ments and the normal browser version.
 | --- | --- |
 | Package ID | `com.ganeshspace.musics` |
 | App Name | `GaneshSpace Music` |
-| Version Code | `9` (upgrades over `v1.9` / `8`, `v1.8` / `7`, and TWA `v1.7` / `6`) |
-| Version Name | `2.0` |
+| Version Code | `13` (upgrades over `v2.3` / `12`, `v2.2` / `11`, `v2.1` / `10`, `v2.0` / `9`, `v1.9` / `8`, `v1.8` / `7`, and TWA `v1.7` / `6`) |
+| Version Name | `2.4` |
 | SDK Levels | `minSdk 24`, `compileSdk 35`, `targetSdk 35` |
 | Signed Release APK | `GS_Music_v2.0.apk` (copy of `android/app/build/outputs/apk/release/app-release.apk`) — `22.89 MB` (`24,003,630` bytes) |
 | Debug APK | `android/app/build/outputs/apk/debug/app-debug.apk` — `24.88 MB` (`26,090,442` bytes) |
@@ -157,8 +157,8 @@ Authoritative Native Audio Service
 - `app/context/AuthContext.js` (native `NativeGoogleAuth` + `signInWithCredential` for Google login on Android)
 - `app/components/common/BackgroundActivityModal.js` (hides Chrome step in Capacitor, routes button to native battery settings)
 - `app/components/music/ShareModal.js` & `app/hooks/music/useDominantColor.js` (artwork proxy via `window.fetch` -> blob URL)
-- `app/lib/auth/authSettings.js` (`DEFAULT_LATEST_APK_VERSION_CODE = 9`, `DEFAULT_LATEST_APK_VERSION_NAME = '2.0'`)
-- `app/types/music.js` (`APP_VERSION = '2.0'`)
+- `app/lib/auth/authSettings.js` (`DEFAULT_LATEST_APK_VERSION_CODE = 13`, `DEFAULT_LATEST_APK_VERSION_NAME = '2.4'`)
+- `app/types/music.js` (`APP_VERSION = '2.4'`)
 - `app/musics/{song,album,artist,playlist,mood,language}/[id]/page.js` & `app/language/[id]/page.js` (`generateStaticParams` fallback)
 - `app/success/page.js` & `app/app-update/success/page.js` (client fetch to `/api/auth/settings` instead of `force-dynamic` server read)
 
@@ -195,7 +195,7 @@ Authoritative Native Audio Service
 2. **One-time re-login after migrating from TWA:**
    - The TWA ran under `https://ganeshspacemusics.vercel.app`, whereas Capacitor serves assets from `https://localhost`. WebView storage (localStorage, IndexedDB, Firebase Auth session) is isolated per origin, so existing users upgrading from TWA v1.7 will sign in once on v1.8; all Firestore cloud data remains intact.
 3. **App Update Alert Rollout:**
-   - Because this APK is `versionCode 9` / `versionName "2.0"`, update your Firestore **Admin Panel -> Settings** (on the live web admin panel) to `latestApkVersionCode: 9`, `latestApkVersionName: "2.0"`, and set `apkDownloadUrl` to the uploaded `GS_Music_v2.0.apk` release URL so `v1.9` (`versionCode 8`) and older users receive the update prompt.
+   - Because this APK is `versionCode 13` / `versionName "2.4"`, update your Firestore **Admin Panel -> Settings** (on the live web admin panel) to `latestApkVersionCode: 13`, `latestApkVersionName: "2.4"`, and set `apkDownloadUrl` to the uploaded `GS_Music_v2.4.apk` release URL so `v2.3` (`versionCode 12`) and older users receive the update prompt.
    - `TwaUpdateGate.js` now awaits `NativeMusicPlayer.getAppInfo()` directly inside Capacitor Android before comparing `versionCode` (fixes the race condition where the app falsely redirected as legacy `v1`).
 4. **Physical device testing not yet executed:**
    - Compilation, static export, asset bundling, `zipalign`, and `apksigner` verification all passed locally. On-device tests (UI parity, screen-off multi-track playback, lock-screen/notification/headphone controls, OEM battery settings dialogs, network interruption recovery, and Google Sign-In after OAuth setup) still need to be verified on a real Android phone.

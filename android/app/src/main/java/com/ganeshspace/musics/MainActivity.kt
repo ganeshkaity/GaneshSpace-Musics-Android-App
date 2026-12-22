@@ -49,8 +49,12 @@ class MainActivity : BridgeActivity() {
         }
         setupVisibleSystemBarsAndInsets()
 
-        // Cache plugin reference for onResume battery status sync
+        // Ensure default push notification channel exists silently (does NOT trigger permission prompt)
+        MusicMessagingService.ensureNotificationChannel(this)
+
+        // Cache plugin reference for onResume battery status sync & notification deep links
         nativeMusicPlugin = bridge?.getPlugin("NativeMusicPlayer")?.instance as? NativeMusicPlayerPlugin
+        handleNotificationIntent(intent, emitLive = false)
 
         // Custom BridgeWebViewClient:
         // 1. Serves Next.js static export fallback template (`_`) for dynamic [id] routes
@@ -275,6 +279,31 @@ class MainActivity : BridgeActivity() {
         if (hasFocus) {
             applySystemBarsAppearance(currentStatusBarColor, currentNavBarColor)
         }
+    }
+
+    private fun handleNotificationIntent(launchIntent: Intent?, emitLive: Boolean) {
+        if (launchIntent == null) return
+        val rawUrl = launchIntent.getStringExtra(MusicMessagingService.EXTRA_NOTIFICATION_URL)
+            ?.takeIf { it.isNotBlank() }
+            ?: launchIntent.getStringExtra("url")?.takeIf { it.isNotBlank() }
+            ?: return
+        val cleanUrl = MusicMessagingService.sanitizeInAppUrl(rawUrl)
+        if (cleanUrl.isEmpty()) return
+
+        // Clear so orientation changes or re-resumes don't re-navigate
+        launchIntent.removeExtra(MusicMessagingService.EXTRA_NOTIFICATION_URL)
+        launchIntent.removeExtra("url")
+
+        MusicMessagingService.savePendingUrl(this, cleanUrl)
+        if (emitLive) {
+            nativeMusicPlugin?.emitNotificationOpen(cleanUrl)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNotificationIntent(intent, emitLive = true)
     }
 
     override fun onResume() {
